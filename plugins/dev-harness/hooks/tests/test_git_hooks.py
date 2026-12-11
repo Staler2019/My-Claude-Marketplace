@@ -85,6 +85,18 @@ class PreCommit(Repo):
         self.write("ok.txt", "nothing to see\n")
         self.assertEqual(self.sh("git add ok.txt && git commit -q -m ok").returncode, 0)
 
+    def test_hooks_write_no_bytecode_into_the_hooks_directory(self):
+        self.env.pop("PYTHONDONTWRITEBYTECODE")
+        self.write("ok.txt", "nothing to see\n")
+        self.assertEqual(self.sh("git add ok.txt && git commit -q -m ok").returncode, 0)
+        self.git("checkout", "-q", "-b", "side")
+        self.write("side.txt", "side\n")
+        self.assertEqual(self.sh("git add side.txt && git commit -q -m side").returncode, 0)
+        self.git("checkout", "-q", "main")
+        self.assertEqual(self.sh("git merge -q --no-ff -m merge side").returncode, 0)
+        self.assertEqual(self.sh("git push -q origin main").returncode, 0)
+        self.assertEqual(list((self.repo / ".git" / "hooks").rglob("__pycache__")), [])
+
     def test_commit_all_scans_the_temporary_index(self):
         self.write("README.md", f"hello {GITHUB_TOKEN}\n")
         self.assertNotEqual(self.sh("git commit -a -m x").returncode, 0)
